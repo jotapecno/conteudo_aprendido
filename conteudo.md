@@ -1,4 +1,4 @@
-# DDL, DML e DQL - SQL
+z# DDL, DML, DQL e Procedures - SQL
 
 ## DDL
 
@@ -198,3 +198,86 @@ O `INNER JOIN` combina registros das tabelas `produtos` e `categorias`, relacion
 | LIMIT | Limita a quantidade de registros retornados pela consulta |
 | AS | Cria um apelido (alias) para tabela ou coluna |
 | INNER JOIN ... ON | Combina registros de duas tabelas com base em uma condição de relacionamento |
+
+---
+
+## Procedures
+
+### Procedure CRUD de clientes
+
+```sql
+-- Excluir a procedure
+-- DROP PROCEDURE public.crud_cliente();
+
+-- Criar (ou substituir) a procedure
+CREATE OR REPLACE PROCEDURE public.crud_cliente(
+    p_acao VARCHAR,
+    p_id INT,
+    p_nome VARCHAR,
+    p_cidade VARCHAR)
+    LANGUAGE plpgsql
+AS $procedure$
+DECLARE
+    vv_nome VARCHAR;
+    vv_cidade VARCHAR;
+BEGIN
+    IF (p_acao = 'C') THEN
+        INSERT INTO clientes (id, nome, cidade)
+        VALUES (p_id, p_nome, p_cidade);
+    ELSEIF (p_acao = 'R') THEN
+        FOR vv_nome, vv_cidade IN
+            SELECT nome, cidade FROM clientes
+            WHERE id = p_id
+        LOOP
+            RAISE NOTICE 'Nome % Cidade %', vv_nome, vv_cidade;
+        END LOOP;
+    ELSEIF (p_acao = 'U') THEN
+        RAISE NOTICE 'ATUALIZAR';
+    ELSEIF (p_acao = 'D') THEN
+        RAISE NOTICE 'EXCLUIR';
+    END IF;
+END;
+$procedure$;
+```
+
+Uma **procedure** é um bloco de código guardado no próprio banco, que pode ser executado depois com um único comando. O `CREATE OR REPLACE PROCEDURE` cria a procedure `crud_cliente` ou, se ela já existir, a substitui pela nova versão. Ela recebe quatro parâmetros: `p_acao`, que diz qual operação executar, e `p_id`, `p_nome` e `p_cidade`, que trazem os dados do cliente. O `LANGUAGE plpgsql` indica que o corpo foi escrito na linguagem procedural do PostgreSQL, e o trecho entre `$procedure$` e `$procedure$` delimita esse corpo.
+
+No `DECLARE` são criadas as variáveis `vv_nome` e `vv_cidade`, que guardam os valores lidos na consulta. Entre o `BEGIN` e o `END`, o `IF / ELSEIF` escolhe o que fazer de acordo com `p_acao`, seguindo o mesmo CRUD dos outros estudos:
+
+- `'C'` (Create): insere um registro na tabela `clientes` com os valores recebidos.
+- `'R'` (Read): percorre com `FOR ... LOOP` as linhas retornadas pela consulta (o cliente do `p_id` informado) e mostra cada uma com `RAISE NOTICE`, onde cada `%` é substituído, na ordem, pelos valores indicados.
+- `'U'` (Update) e `'D'` (Delete): por enquanto apenas exibem uma mensagem, já que a atualização e a exclusão ainda não foram implementadas.
+
+A procedure usa a tabela `clientes`, com as colunas `id`, `nome` e `cidade`.
+
+### Chamar a procedure
+
+```sql
+-- Create: inserir um cliente
+CALL crud_cliente('C', 100, 'jefté', 'fsa');
+
+-- Read: consultar o cliente pelo id
+CALL crud_cliente('R', 100, '', '');
+
+-- Update: por enquanto apenas exibe uma mensagem
+CALL crud_cliente('U', 100, 'jefté', 'fsa');
+
+-- Delete: por enquanto apenas exibe uma mensagem
+CALL crud_cliente('D', 100, '', '');
+```
+
+O `CALL` executa a procedure, passando os argumentos na mesma ordem dos parâmetros. O primeiro argumento (`'C'`, `'R'`, `'U'` ou `'D'`) define a ação. No Read, o nome e a cidade são enviados vazios porque só o `id` é usado na consulta. As mensagens do `RAISE NOTICE` aparecem na área de mensagens do cliente SQL, e não na tabela de resultados.
+
+**Comandos utilizados em Procedures**
+
+| Comando | Descrição |
+|---|---|
+| CREATE OR REPLACE PROCEDURE | Cria uma procedure ou substitui a que já existe com o mesmo nome |
+| DROP PROCEDURE | Exclui uma procedure |
+| LANGUAGE plpgsql | Define a linguagem procedural do PostgreSQL usada no corpo |
+| DECLARE | Declara as variáveis usadas dentro da procedure |
+| BEGIN ... END | Delimita o bloco de código executado pela procedure |
+| IF ... ELSEIF ... END IF | Executa um trecho diferente conforme a condição verdadeira |
+| FOR ... IN ... LOOP | Percorre, linha a linha, o resultado de uma consulta |
+| RAISE NOTICE | Exibe uma mensagem, substituindo cada `%` pelos valores informados |
+| CALL | Executa uma procedure |
